@@ -1,0 +1,10 @@
+aiogram==3.13.1
+aiohttp==3.10.11
+SQLAlchemy==2.0.35
+aiosqlite==0.20.0
+asyncpg==0.29.0          # PostgreSQL uchun (production)
+python-dotenv==1.0.1
+alembic==1.13.2          # migratsiyalar uchun (ixtiyoriy)
+pypdf>=5,<7
+cryptography>=43
+pytest==8.3.2

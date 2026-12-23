@@ -1,0 +1,856 @@
+﻿<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Book Bot — Local Admin</title>
+  <style>
+    :root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#192333;background:#f3f6fb;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}
+    button{border:0;border-radius:10px;padding:10px 14px;background:#315de5;color:white;cursor:pointer;font-weight:650}
+    button.secondary{background:#e8edf8;color:#26344d}button.danger{background:#bd3345}
+    button:disabled{opacity:.55;cursor:wait}
+    .shell{display:grid;grid-template-columns:245px 1fr;min-height:100vh}
+    aside{background:#17233b;color:white;padding:22px 16px}
+    .brand{font-size:18px;font-weight:800;padding:5px 10px 22px}
+    nav{display:grid;gap:7px}nav button{background:transparent;text-align:left;color:#d8e0f0}
+    nav button.active,nav button:hover{background:#2b3a5d;color:#fff}
+    .local-note{margin:26px 8px;color:#afbdd6;font-size:12px;line-height:1.5}
+    main{padding:30px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
+    h1{font-size:25px;margin:0}h2{font-size:18px;margin:0 0 15px}.muted{color:#64738a}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px}
+    .card,.panel{background:white;border:1px solid #e2e8f2;border-radius:15px;padding:18px;box-shadow:0 5px 20px #1e35530a}
+    button.card{width:100%;text-align:left;color:inherit;background:white;border:1px solid #e2e8f2;transition:transform .15s,border-color .15s}
+    button.card:hover{transform:translateY(-2px);border-color:#315de5}
+    button.card .metric-label{color:#69778d}button.card .metric{color:#192333}
+    button.card span{display:block}
+    button.card:focus-visible{outline:3px solid #8ca7ff;outline-offset:2px}
+    .metric{font-size:28px;font-weight:800;margin-top:10px}.metric-label{color:#69778d;font-size:13px}
+    .panel{margin-top:18px}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+    .toolbar select{max-width:230px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:600px}
+    th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #edf0f5;vertical-align:middle}
+    th{font-size:12px;color:#69778d;text-transform:uppercase;letter-spacing:.04em}
+    td.actions{white-space:nowrap}td.actions button{margin:2px;padding:7px 9px;font-size:12px}
+    input,textarea,select{width:100%;padding:10px 12px;border:1px solid #d5ddeb;border-radius:9px;background:white;color:#17233b}
+    textarea{min-height:105px;resize:vertical}label{display:grid;gap:6px;font-size:13px;font-weight:650;margin:13px 0}
+    .modal-bg{position:fixed;inset:0;background:#101a2c88;display:grid;place-items:center;padding:16px;z-index:3}
+    .modal{background:white;border-radius:16px;width:min(580px,100%);max-height:90vh;overflow:auto;padding:22px}
+    .modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.modal-head h2{margin:0}
+    .modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
+    .notice{position:fixed;right:18px;bottom:18px;background:#17233b;color:white;padding:12px 16px;border-radius:10px;z-index:5;max-width:min(480px,90vw)}
+    .empty{padding:26px;text-align:center;color:#758198}.stack{display:grid;gap:12px}
+    @media(max-width:760px){.shell{grid-template-columns:1fr}aside{padding:12px} .brand{padding:5px 8px 12px}nav{display:flex;overflow:auto}nav button{white-space:nowrap;padding:9px} .local-note{display:none}main{padding:18px 12px}.top{align-items:flex-start}h1{font-size:21px}}
+  </style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand">Book Bot Admin</div>
+    <nav id="nav">
+      <button data-view="dashboard">Umumiy</button>
+      <button data-view="directions">Mexanika</button>
+      <button data-view="subjects">Bo'limlar</button>
+      <button data-view="books">Kitoblar</button>
+      <button data-view="raw-content">Kanal kontenti</button>
+      <button data-view="programs">Dasturlar</button>
+      <button data-view="broadcast">Broadcast</button>
+    </nav>
+    <p class="local-note">Faqat ushbu noutbukda ishlaydi.<br>Server 127.0.0.1 manziliga bog'langan.</p>
+  </aside>
+  <main>
+    <div class="top"><h1 id="title">Umumiy</h1><button class="secondary" id="logout">Chiqish</button></div>
+    <div id="content"></div>
+  </main>
+</div>
+<div id="modal-root"></div>
+<div id="notice-root"></div>
+<script>
+const tokenKey = "bookbot-local-admin-key";
+let token = sessionStorage.getItem(tokenKey) || "";
+let currentView = "dashboard";
+let rawContentOffset = 0;
+let rawContentStatus = "uncategorized";
+let rawContentKind = "all";
+let rawContentLanguage = "all";
+let rawContentSection = "all";
+const labels = {
+  dashboard: "Umumiy",
+  directions: "Mexanika",
+  subjects: "Mexanika bo'limlari",
+  books: "Kitoblar",
+  "raw-content": "Kanal kontenti",
+  programs: "Dasturlar",
+  users: "Foydalanuvchilar",
+  broadcast: "Broadcast",
+};
+const languages = {
+  uz_latn: "O'zbekcha",
+  ru: "Русский",
+  en: "English",
+  unknown: "Noma'lum",
+};
+const content = document.querySelector("#content");
+const title = document.querySelector("#title");
+
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+}[char]));
+
+function notice(text) {
+  const root = document.querySelector("#notice-root");
+  root.innerHTML = `<div class="notice">${esc(text)}</div>`;
+  setTimeout(() => root.replaceChildren(), 4500);
+}
+
+async function api(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (token) {
+    headers.set("Authorization", "Bearer " + token);
+  }
+  if (options.body && !(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const response = await fetch(path, { ...options, headers });
+  const type = response.headers.get("content-type") || "";
+  const body = type.includes("application/json") ? await response.json() : { error: await response.text() };
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      sessionStorage.removeItem(tokenKey);
+      token = "";
+      login();
+      throw new Error("Parol .env faylidagi LOCAL_ADMIN_PASSWORD qiymatiga mos kelmadi.");
+    }
+    throw new Error(body.error || `HTTP ${response.status}`);
+  }
+
+  return body;
+}
+
+function login() {
+  const root = document.querySelector("#modal-root");
+  root.innerHTML = `
+    <div class="modal-bg">
+      <form class="modal" id="login-form">
+        <div class="modal-head"><h2>Mahalliy admin paroli</h2></div>
+        <p class="muted">Parol serverdagi .env faylida saqlanadi. Bu parol ushbu brauzer seansida saqlanadi.</p>
+        <label>Parol<input name="key" type="password" autocomplete="current-password" required autofocus></label>
+        <div class="modal-actions"><button type="submit">Kirish</button></div>
+      </form>
+    </div>
+  `;
+
+  root.querySelector("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    token = String(form.get("key") || "");
+    try {
+      await api("/api/dashboard");
+      sessionStorage.setItem(tokenKey, token);
+      root.replaceChildren();
+      await render();
+    } catch (error) {
+      token = "";
+      notice(error.message);
+    }
+  });
+}
+
+function modal(titleText, bodyHtml, onSubmit) {
+  const root = document.querySelector("#modal-root");
+  root.innerHTML = `
+    <div class="modal-bg">
+      <form class="modal">
+        <div class="modal-head">
+          <h2>${esc(titleText)}</h2>
+          <button type="button" class="secondary close">Yopish</button>
+        </div>
+        <div class="form-body">${bodyHtml}</div>
+        <div class="modal-actions">
+          <button type="button" class="secondary close">Bekor qilish</button>
+          <button type="submit">Saqlash</button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  root.querySelectorAll(".close").forEach((button) => {
+    button.onclick = () => root.replaceChildren();
+  });
+
+  root.querySelector("form").onsubmit = async (event) => {
+    event.preventDefault();
+    const submitButton = event.currentTarget.querySelector("button[type=submit]");
+    submitButton.disabled = true;
+    try {
+      await onSubmit(new FormData(event.currentTarget));
+      root.replaceChildren();
+      await render();
+      notice("O'zgarish saqlandi");
+    } catch (error) {
+      notice(error.message);
+      submitButton.disabled = false;
+    }
+  };
+}
+
+async function categoryData(type) {
+  return api(`/api/categories?type=${type}`);
+}
+
+function categoryOptions(items, selected) {
+  return items
+    .map((item) => `<option value="${item.id}" ${Number(selected) === item.id ? "selected" : ""}>${esc(item.translations.uz_latn || item.slug)}</option>`)
+    .join("");
+}
+
+async function render() {
+  if (!token) {
+    login();
+    return;
+  }
+
+  title.textContent = labels[currentView];
+  document.querySelectorAll("nav button").forEach((button) => {
+    button.classList.toggle("active", button.dataset.view === currentView);
+  });
+
+  try {
+    if (currentView === "dashboard") return await renderDashboard();
+    if (currentView === "directions" || currentView === "subjects") return await renderCategories(currentView);
+    if (currentView === "books") return await renderBooks();
+    if (currentView === "raw-content") return await renderRawContent();
+    if (currentView === "programs") return await renderPrograms();
+    if (currentView === "users") return await renderUsers();
+    if (currentView === "broadcast") return renderBroadcast();
+  } catch (error) {
+    if (!token) return;
+    content.innerHTML = `<section class="panel"><p>${esc(error.message)}</p><button class="secondary" id="retry">Qayta yuklash</button></section>`;
+    content.querySelector("#retry").onclick = render;
+  }
+}
+
+async function renderDashboard() {
+  const data = await api("/api/dashboard");
+  const values = [
+    ["Foydalanuvchilar", data.users, "users"],
+    ["Mexanika", data.directions, "directions"],
+    ["Mexanika bo'limlari", data.subjects, "subjects"],
+    ["Kitoblar", data.books, "books"],
+    ["Kitob versiyalari", data.translations, "books"],
+    ["Dasturlar", data.programs, "programs"],
+    ["Kanal postlari", data.raw_contents, "raw-content", "all"],
+    ["Tasniflanmagan", data.uncategorized, "raw-content", "uncategorized"],
+    ["Tavsiflanmagan fayllar", data.uncategorized_files, "raw-content", "uncategorized", "file"],
+    ["Tavsiflanmagan silkalar", data.uncategorized_links, "raw-content", "uncategorized", "link"],
+  ];
+
+  content.innerHTML = `
+    <div class="grid">
+      ${values.map(([label, value, view, status, kind]) => `
+        <button class="card" type="button" data-dashboard-view="${view}" ${status ? `data-status="${status}"` : ""} ${kind ? `data-kind="${kind}"` : ""}>
+          <span class="metric-label">${esc(label)}</span>
+          <span class="metric">${esc(value)}</span>
+          <span class="muted">Ko'rish →</span>
+        </button>
+      `).join("")}
+    </div>
+    <section class="panel">
+      <h2>Mahalliy boshqaruv</h2>
+      <p class="muted">Admin funksiyalar shu brauzer oynasida ishlaydi. Kitob yuklanganda Telegram bot API orqali fayl serverga yuboriladi.</p>
+      <button id="classify-uncategorized" ${data.uncategorized ? "" : "disabled"}>
+        Tasniflanmaganlarni avtomatik qayta tahlil qilish (${esc(data.uncategorized)})
+      </button>
+    </section>
+  `;
+  content.querySelectorAll("[data-dashboard-view]").forEach((card) => {
+    card.onclick = () => {
+      currentView = card.dataset.dashboardView;
+      if (currentView === "raw-content") {
+        rawContentStatus = card.dataset.status || "uncategorized";
+        rawContentKind = card.dataset.kind || "all";
+        rawContentOffset = 0;
+      }
+      render();
+    };
+  });
+  content.querySelector("#classify-uncategorized").onclick = async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const result = await api("/api/classification/retry", { method: "POST" });
+      notice(`Qayta tahlil qilindi: ${result.processed}; bo'lim topildi: ${result.categorized}; dalil yetarli bo'lmaganlari: ${result.uncategorized}`);
+      await renderDashboard();
+    } catch (error) {
+      notice(error.message);
+      button.disabled = false;
+    }
+  };
+}
+
+async function renderUsers(offset = 0) {
+  const page = await api(`/api/users?offset=${offset}&limit=50`);
+  const rows = page.items.map((user) => `
+    <tr>
+      <td>${esc(user.full_name || "—")}</td>
+      <td>${user.username ? `@${esc(user.username)}` : "—"}</td>
+      <td><code>${esc(user.telegram_id)}</code></td>
+      <td>${esc(languages[user.language_code] || user.language_code)}</td>
+      <td>${esc(user.created_at ? new Date(user.created_at).toLocaleString() : "—")}</td>
+    </tr>
+  `).join("");
+  content.innerHTML = `
+    <section class="panel">
+      <div class="toolbar"><h2>Foydalanuvchilar: ${page.total}</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Ism</th><th>Username</th><th>Telegram ID</th><th>Til</th><th>Qo'shilgan</th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="5" class="empty">Hozircha foydalanuvchi yo'q</td></tr>`}</tbody>
+        </table>
+      </div>
+      <div class="toolbar">
+        <button class="secondary" id="users-prev" ${offset === 0 ? "disabled" : ""}>Oldingi</button>
+        <span class="muted">${page.total ? offset + 1 : 0}–${Math.min(offset + page.limit, page.total)} / ${page.total}</span>
+        <button class="secondary" id="users-next" ${offset + page.limit >= page.total ? "disabled" : ""}>Keyingi</button>
+      </div>
+    </section>
+  `;
+  content.querySelector("#users-prev").onclick = () => renderUsers(Math.max(0, offset - page.limit));
+  content.querySelector("#users-next").onclick = () => renderUsers(offset + page.limit);
+}
+
+async function renderCategories(view) {
+  const type = view === "directions" ? "direction" : "subject";
+  const items = await categoryData(type);
+  const directions = type === "subject" ? await categoryData("direction") : [];
+
+  const rows = items.map((item) => `
+    <tr>
+      <td>${esc(item.translations.uz_latn || item.slug)}</td>
+      <td>${type === "subject" ? esc(directions.find((direction) => direction.id === item.parent_id)?.translations.uz_latn || "—") : "—"}</td>
+      <td class="actions">
+        <button class="secondary edit" data-id="${item.id}">Tahrirlash</button>
+        <button class="danger delete" data-id="${item.id}">O'chirish</button>
+      </td>
+    </tr>
+  `).join("");
+
+  content.innerHTML = `
+    <section class="panel">
+      <div class="toolbar">
+        <h2>${labels[view]}</h2>
+        <button id="add">➕ Qo'shish</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Nomi</th><th>Yo'nalish</th><th>Amallar</th></tr>
+          </thead>
+          <tbody>
+            ${rows || `<tr><td colspan="3" class="empty">Hozircha ma'lumot yo'q</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  `;
+
+  content.querySelector("#add").onclick = () => categoryForm(view, null, directions);
+  content.querySelectorAll(".edit").forEach((button) => {
+    button.onclick = () => categoryForm(view, items.find((item) => item.id === Number(button.dataset.id)), directions);
+  });
+  content.querySelectorAll(".delete").forEach((button) => {
+    button.onclick = async () => {
+      if (!confirm("Tanlangan bo'lim o'chirilsinmi?")) return;
+      try {
+        await api(`/api/categories/${button.dataset.id}`, { method: "DELETE" });
+        await render();
+        notice("O'chirildi");
+      } catch (error) {
+        notice(error.message);
+      }
+    };
+  });
+}
+
+function categoryForm(view, item, directions) {
+  const type = view === "directions" ? "direction" : "subject";
+  const fields = `
+    <label>Nomi<input name="name" required maxlength="255" value="${esc(item?.translations.uz_latn || "")}"></label>
+    ${type === "subject" ? `<label>Mexanika<select name="parent_id" required>${categoryOptions(directions, item?.parent_id)}</select></label>` : ""}
+  `;
+
+  modal(item ? "Bo'limni tahrirlash" : `${labels[view]} qo'shish`, fields, async (data) => {
+    const payload = { name: data.get("name"), type };
+    if (type === "subject") {
+      payload.parent_id = Number(data.get("parent_id"));
+    }
+    await api(item ? `/api/categories/${item.id}` : "/api/categories", {
+      method: item ? "PATCH" : "POST",
+      body: JSON.stringify(payload),
+    });
+  });
+}
+
+async function renderBooks() {
+  const [books, subjects] = await Promise.all([api("/api/books"), categoryData("subject")]);
+
+  const rows = books.map((book) => `
+    <tr>
+      <td>${esc(book.title)}</td>
+      <td>${esc(book.category_name || "—")}</td>
+      <td>${esc(languages[book.language_code] || book.language_code)}</td>
+      <td>${esc(book.author || "—")}</td>
+      <td class="actions">
+        <button class="secondary edit" data-id="${book.id}">Tahrirlash</button>
+        <button class="secondary publish" data-id="${book.id}">Kanalga</button>
+        <button class="danger delete" data-id="${book.id}">O'chirish</button>
+      </td>
+    </tr>
+  `).join("");
+
+  content.innerHTML = `
+    <section class="panel">
+      <div class="toolbar">
+        <h2>Kitoblar</h2>
+        <button id="add">➕ Kitob qo'shish</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Nomi</th><th>Mexanika bo'limi</th><th>Til</th><th>Muallif</th><th>Amallar</th></tr>
+          </thead>
+          <tbody>
+            ${rows || `<tr><td colspan="5" class="empty">Hozircha kitob yo'q</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  `;
+
+  content.querySelector("#add").onclick = () => bookForm(null, subjects);
+  content.querySelectorAll(".edit").forEach((button) => {
+    button.onclick = () => bookForm(books.find((book) => book.id === Number(button.dataset.id)), subjects);
+  });
+  content.querySelectorAll(".delete").forEach((button) => {
+    button.onclick = async () => {
+      if (!confirm("Kitob versiyasi o'chirilsinmi?")) return;
+      try {
+        await api(`/api/books/${button.dataset.id}`, { method: "DELETE" });
+        await render();
+        notice("O'chirildi");
+      } catch (error) {
+        notice(error.message);
+      }
+    };
+  });
+  content.querySelectorAll(".publish").forEach((button) => {
+    button.onclick = async () => {
+      try {
+        await api(`/api/books/${button.dataset.id}/publish`, { method: "POST" });
+        notice("Kanalga yuborildi");
+      } catch (error) {
+        notice(error.message);
+      }
+    };
+  });
+}
+
+function languageSelect(selected, includeUnknown = false) {
+  return Object.entries(languages)
+    .filter(([code]) => includeUnknown || code !== "unknown")
+    .map(([code, name]) => `<option value="${code}" ${code === selected ? "selected" : ""}>${esc(name)}</option>`)
+    .join("");
+}
+
+function rawOptions(items, selected, titleKey = "title") {
+  return items
+    .map((item) => `<option value="${item.id}" ${Number(selected) === item.id ? "selected" : ""}>${esc(item[titleKey])}</option>`)
+    .join("");
+}
+
+async function renderRawContent(
+  offset = rawContentOffset,
+  status = rawContentStatus,
+  kind = rawContentKind,
+  language = rawContentLanguage,
+  section = rawContentSection,
+) {
+  rawContentOffset = offset;
+  rawContentStatus = status;
+  rawContentKind = kind;
+  rawContentLanguage = language;
+  rawContentSection = section;
+  const [page, options] = await Promise.all([
+    api(`/api/raw-content?status=${encodeURIComponent(status)}&kind=${encodeURIComponent(kind)}&language=${encodeURIComponent(language)}&section=${encodeURIComponent(section)}&offset=${offset}&limit=50`),
+    api("/api/catalog/options"),
+  ]);
+  const rows = page.items.map((item) => `
+    <tr>
+      <td>
+        <b>${esc(item.title || item.file_name || `Post ${item.message_id}`)}</b>
+        <div class="muted">${esc(item.file_name || item.media_type || "Matn / havola")}</div>
+        <div class="muted">${esc(item.channel_title)} · #${esc(item.message_id)}</div>
+        ${item.document_text_status ? `<div class="muted">Hujjat matni: ${esc(item.document_text_status)}</div>` : ""}
+      </td>
+      <td>${esc((item.description || item.text || "").slice(0, 240) || "—")}</td>
+      <td>      ${esc(item.subject_category || item.subject_title || "—")}<br>
+        <span class="muted">${esc(languages[item.language_code] || "Tasniflanmagan")}</span>
+      </td>
+      <td>
+        ${item.channel_post_url ? `<a href="${esc(item.channel_post_url)}" target="_blank" rel="noopener noreferrer">Kanal posti</a>` : "—"}
+        ${(item.links || []).map((link) => {
+          const context = (item.link_contexts || []).find((entry) => entry.url === link)?.context;
+          return `<div><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Havola</a>${context ? `<div class="muted">${esc(context)}</div>` : ""}</div>`;
+        }).join("")}
+      </td>
+      <td class="actions">
+        <button class="secondary edit" data-id="${item.id}">Tahrirlash</button>
+        <button class="danger delete" data-id="${item.id}">O'chirish</button>
+      </td>
+    </tr>
+  `).join("");
+  const previousOffset = Math.max(0, offset - page.limit);
+  const nextOffset = offset + page.limit;
+
+  content.innerHTML = `
+    <section class="panel">
+      <div class="toolbar">
+        <h2>Kanal postlari: ${page.total}</h2>
+        <button class="secondary" id="add-direction">Mexanika qo'shish</button>
+        <button class="secondary" id="add-subject">Bo'lim qo'shish</button>
+        <select id="raw-status" aria-label="Kontent holati">
+          <option value="uncategorized" ${status === "uncategorized" ? "selected" : ""}>Tasniflanmagan</option>
+          <option value="categorized" ${status === "categorized" ? "selected" : ""}>Tasniflangan</option>
+          <option value="all" ${status === "all" ? "selected" : ""}>Barchasi</option>
+        </select>
+        <select id="raw-kind" aria-label="Kontent turi">
+          <option value="all" ${kind === "all" ? "selected" : ""}>Barcha turlar</option>
+          <option value="file" ${kind === "file" ? "selected" : ""}>Fayllar</option>
+          <option value="link" ${kind === "link" ? "selected" : ""}>Silkalar</option>
+        </select>
+        <select id="raw-language" aria-label="Kontent tili">
+          <option value="all" ${language === "all" ? "selected" : ""}>Barcha tillar</option>
+          ${Object.entries(languages).map(([code, name]) => `<option value="${code}" ${language === code ? "selected" : ""}>${esc(name)}</option>`).join("")}
+        </select>
+        <select id="raw-section" aria-label="Mexanika bo'limi">
+          <option value="all" ${section === "all" ? "selected" : ""}>Barcha bo'limlar</option>
+          <option value="Uncategorized" ${section === "Uncategorized" ? "selected" : ""}>Tasniflanmagan</option>
+          ${options.subjects.map((subject) => `<option value="${esc(subject.title)}" ${section === subject.title ? "selected" : ""}>${esc(subject.title)}</option>`).join("")}
+        </select>
+      </div>
+      <p class="muted">Kanal postlari mexanika bo'limi va til bo'yicha avtomatik guruhlanadi. Fayllar va topilgan havolalar kitoblar katalogiga ham ulanadi; kerak bo'lsa tasnifni shu yerdan tahrirlang.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nomi / manba</th><th>Tavsif</th><th>Tasnif</th><th>Havolalar</th><th>Amallar</th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="5" class="empty">Bu holatda kontent topilmadi</td></tr>`}</tbody>
+        </table>
+      </div>
+      <div class="toolbar">
+        <button class="secondary" id="raw-prev" ${offset === 0 ? "disabled" : ""}>Oldingi</button>
+        <span class="muted">${page.total ? offset + 1 : 0}–${Math.min(nextOffset, page.total)} / ${page.total}</span>
+        <button class="secondary" id="raw-next" ${nextOffset >= page.total ? "disabled" : ""}>Keyingi</button>
+      </div>
+    </section>
+  `;
+
+  content.querySelector("#raw-status").onchange = (event) => renderRawContent(0, event.target.value, kind, language, section);
+  content.querySelector("#raw-kind").onchange = (event) => renderRawContent(0, status, event.target.value, language, section);
+  content.querySelector("#raw-language").onchange = (event) => renderRawContent(0, status, kind, event.target.value, section);
+  content.querySelector("#raw-section").onchange = (event) => renderRawContent(0, status, kind, language, event.target.value);
+  content.querySelector("#add-direction").onclick = () => directionForm();
+  content.querySelector("#add-subject").onclick = () => subjectForm(options.directions);
+  content.querySelector("#raw-prev").onclick = () => renderRawContent(previousOffset, status, kind, language, section);
+  content.querySelector("#raw-next").onclick = () => renderRawContent(nextOffset, status, kind, language, section);
+  content.querySelectorAll(".edit").forEach((button) => {
+    button.onclick = () => rawContentForm(
+      page.items.find((item) => item.id === Number(button.dataset.id)),
+      options,
+      offset,
+      status,
+      kind,
+      language,
+      section,
+    );
+  });
+  content.querySelectorAll(".delete").forEach((button) => {
+    button.onclick = async () => {
+      if (!confirm("Kanal posti bazadan o'chirilsinmi?")) return;
+      try {
+        await api(`/api/raw-content/${button.dataset.id}`, { method: "DELETE" });
+        await renderRawContent(offset, status, kind, language, section);
+        notice("Kontent o'chirildi");
+      } catch (error) {
+        notice(error.message);
+      }
+    };
+  });
+}
+
+function directionForm() {
+  modal("Yo'nalish qo'shish", `
+    <label>Yo'nalish nomi<input name="title" required maxlength="255"></label>
+  `, async (data) => {
+    await api("/api/catalog/directions", {
+      method: "POST",
+      body: JSON.stringify({ title: data.get("title") }),
+    });
+  });
+}
+
+function subjectForm(directions) {
+  if (!directions.length) {
+    notice("Avval yo'nalish qo'shing");
+    return;
+  }
+  modal("Fan qo'shish", `
+    <label>Yo'nalish<select name="direction_id" required>${rawOptions(directions, directions[0].id)}</select></label>
+    <label>Fan nomi<input name="title" required maxlength="255"></label>
+  `, async (data) => {
+    await api("/api/catalog/subjects", {
+      method: "POST",
+      body: JSON.stringify({
+        title: data.get("title"),
+        direction_id: Number(data.get("direction_id")),
+      }),
+    });
+  });
+}
+
+function rawContentForm(item, options, offset, status, kind, language, section) {
+  const directionFields = options.directions
+    .map((direction) => `<option value="${direction.id}" ${direction.id === item.direction_id ? "selected" : ""}>${esc(direction.title)}</option>`)
+    .join("");
+  const fields = `
+    <p class="muted">${esc(item.channel_title)} · xabar #${esc(item.message_id)} · ${esc(item.media_type || "matn / havola")}</p>
+    ${item.channel_post_url ? `<p><a href="${esc(item.channel_post_url)}" target="_blank" rel="noopener noreferrer">Kanal postini ochish</a></p>` : ""}
+    ${item.file_name ? `<p><b>Fayl:</b> ${esc(item.file_name)}</p>` : ""}
+    <label>Nomi<input name="title" required maxlength="500" value="${esc(item.title || item.file_name || "")}"></label>
+    <label>Tavsif<textarea name="description" maxlength="10000">${esc(item.description || "")}</textarea></label>
+    <label>Mexanika<select name="direction_id" id="raw-direction" required><option value="">Tanlang</option>${directionFields}</select></label>
+    <label>Bo'lim<select name="subject_id" id="raw-subject" required></select></label>
+    <label>Til<select name="language_code" required>${languageSelect(item.language_code || "unknown", true)}</select></label>
+    ${(item.links || []).length ? `<p><b>Topilgan havolalar:</b><br>${item.links.map((link) => {
+      const context = (item.link_contexts || []).find((entry) => entry.url === link)?.context;
+      return `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>${context ? `<br><span class="muted">${esc(context)}</span>` : ""}`;
+    }).join("<br>")}</p>` : ""}
+  `;
+  modal("Kanal kontentini tasniflash / tahrirlash", fields, async (data) => {
+    await api(`/api/raw-content/${item.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        title: data.get("title"),
+        description: data.get("description"),
+        direction_id: Number(data.get("direction_id")),
+        subject_id: Number(data.get("subject_id")),
+        language_code: data.get("language_code"),
+      }),
+    });
+  });
+
+  const directionSelect = document.querySelector("#raw-direction");
+  const subjectSelect = document.querySelector("#raw-subject");
+  const syncSubjects = (selectedSubjectId) => {
+    const subjects = options.subjects.filter(
+      (subject) => subject.direction_id === Number(directionSelect.value),
+    );
+    subjectSelect.innerHTML = `<option value="">Tanlang</option>${rawOptions(subjects, selectedSubjectId)}`;
+  };
+  directionSelect.onchange = () => syncSubjects(null);
+  syncSubjects(item.subject_id);
+}
+
+function bookForm(book, subjects) {
+  const form = `
+    <label>Kitob nomi<input name="title" required maxlength="500" value="${esc(book?.title || "")}"></label>
+    <label>Mexanika bo'limi<select name="category_id" required>${categoryOptions(subjects, book?.category_id)}</select></label>
+    <label>Kitob tili<select name="language_code" required>${languageSelect(book?.language_code || "uz_latn")}</select></label>
+    <label>Muallif<input name="author" value="${esc(book?.author || "")}"></label>
+    <label>Fayl yuklash<input name="file" type="file"></label>
+    <label>Yoki fayl URL<input name="resource_url" type="url" value="${esc(book?.file_id ? "" : book?.channel_post_url || "")}" placeholder="https://..."></label>
+    <p class="muted">Yangi kitob uchun fayl yoki URL dan bittasini kiriting. Mavjud kitob tahririda ikkalasi bo'sh bo'lsa, fayl o'zgarmaydi.</p>
+  `;
+
+  modal(book ? "Kitob ma'lumotlarini tahrirlash" : "Kitob qo'shish", form, async (data) => {
+    const selectedFile = data.get("file");
+    const resourceUrl = (data.get("resource_url") || "").trim();
+    const payload = {
+      title: data.get("title"),
+      category_id: Number(data.get("category_id")),
+      language_code: data.get("language_code"),
+      author: data.get("author") || null,
+    };
+
+    if (selectedFile && selectedFile.size > 0) {
+      const upload = await api("/api/books/upload", {
+        method: "POST",
+        body: (() => {
+          const formData = new FormData();
+          formData.append("file", selectedFile);
+          return formData;
+        })(),
+      });
+      payload.file_id = upload.file_id;
+    } else if (resourceUrl) {
+      payload.resource_url = resourceUrl;
+    } else if (!book) {
+      throw new Error("Yangi kitob uchun fayl yoki URL kerak");
+    }
+
+    await api(book ? `/api/books/${book.id}` : "/api/books", {
+      method: book ? "PATCH" : "POST",
+      body: JSON.stringify(payload),
+    });
+  });
+}
+
+async function renderPrograms() {
+  const programs = await api("/api/programs");
+  const rows = programs.map((program) => `
+    <tr>
+      <td>${esc(program.title)}</td>
+      <td>${esc(program.description || "—")}</td>
+      <td>${programLinks(program.links)}</td>
+      <td class="actions">
+        <button class="secondary edit" data-id="${program.id}">Tahrirlash</button>
+        <button class="danger delete" data-id="${program.id}">O'chirish</button>
+      </td>
+    </tr>
+  `).join("");
+
+  content.innerHTML = `
+    <section class="panel">
+      <div class="toolbar">
+        <h2>Dasturlar</h2>
+        <button id="add">➕ Dastur qo'shish</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Nomi</th><th>Ma'lumot</th><th>Havolalar</th><th>Amallar</th></tr>
+          </thead>
+          <tbody>
+            ${rows || `<tr><td colspan="4" class="empty">Hozircha dastur yo'q</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  `;
+
+  content.querySelector("#add").onclick = () => programForm(null);
+  content.querySelectorAll(".edit").forEach((button) => {
+    button.onclick = () => programForm(
+      programs.find((program) => program.id === Number(button.dataset.id)),
+    );
+  });
+  content.querySelectorAll(".delete").forEach((button) => {
+    button.onclick = async () => {
+      if (!confirm("Dastur o'chirilsinmi?")) return;
+      try {
+        await api(`/api/programs/${button.dataset.id}`, { method: "DELETE" });
+        await render();
+        notice("O'chirildi");
+      } catch (error) {
+        notice(error.message);
+      }
+    };
+  });
+}
+
+function programLinks(rawLinks) {
+  return String(rawLinks || "").split(/\r?\n/).filter(Boolean).map((line, index) => {
+    const [label, rawUrl] = line.includes("|")
+      ? [line.slice(0, line.indexOf("|")).trim(), line.slice(line.indexOf("|") + 1).trim()]
+      : [`Havola ${index + 1}`, line.trim()];
+    let safeUrl;
+    try {
+      const parsed = new URL(rawUrl);
+      if (!["http:", "https:"].includes(parsed.protocol)) return `<div>${esc(label || rawUrl)}</div>`;
+      safeUrl = parsed.href;
+    } catch {
+      return `<div>${esc(label || rawUrl)}</div>`;
+    }
+    return `<div><a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">${esc(label || rawUrl)}</a></div>`;
+  }).join("") || "—";
+}
+
+function programForm(program) {
+  const form = `
+    <label>Dastur nomi<input name="title" required maxlength="255" value="${esc(program?.title || "")}"></label>
+    <label>Qisqacha ma'lumot<textarea name="description">${esc(program?.description || "")}</textarea></label>
+    <label>Qo'llanma<textarea name="guide">${esc(program?.guide || "")}</textarea></label>
+    <label>Havolalar (har qatorda bittadan, nom | URL)<textarea name="links" placeholder="Rasmiy sayt | https://example.com">${esc(program?.links || "")}</textarea></label>
+  `;
+
+  modal(program ? "Dasturni tahrirlash" : "Dastur qo'shish", form, async (data) => {
+    const payload = Object.fromEntries(["title", "description", "guide", "links"].map((key) => [key, data.get(key)]));
+    await api(program ? `/api/programs/${program.id}` : "/api/programs", {
+      method: program ? "PATCH" : "POST",
+      body: JSON.stringify(payload),
+    });
+  });
+}
+
+function renderBroadcast() {
+  content.innerHTML = `
+    <section class="panel">
+      <h2>📣 Barcha foydalanuvchilarga xabar</h2>
+      <p class="muted">Adminlar oluvchilar ro'yxatidan chiqariladi. Botni bloklagan yoki hali /start bosmagan foydalanuvchilarga Telegram yetkazmaydi.</p>
+      <label>Xabar<textarea id="broadcast-text" maxlength="4096" placeholder="Xabar matni (Telegram HTML formatini qo'llaydi)"></textarea></label>
+      <button id="send">Yuborish</button>
+      <div id="broadcast-result"></div>
+    </section>
+  `;
+
+  content.querySelector("#send").onclick = async (event) => {
+    const text = content.querySelector("#broadcast-text").value.trim();
+    if (!text) {
+      notice("Xabar matnini kiriting");
+      return;
+    }
+    if (!confirm("Xabar barcha oddiy foydalanuvchilarga yuborilsinmi?")) return;
+
+    event.currentTarget.disabled = true;
+    try {
+      const result = await api("/api/broadcast", {
+        method: "POST",
+        body: JSON.stringify({ text }),
+      });
+      content.querySelector("#broadcast-result").innerHTML = `
+        <p>Yuborildi: <b>${result.sent}/${result.total}</b>; yetkazilmadi: <b>${Object.values(result.failures).reduce((sum, count) => sum + Number(count), 0)}</b></p>
+        <pre>${esc(JSON.stringify(result.failures, null, 2))}</pre>
+      `;
+    } catch (error) {
+      notice(error.message);
+    } finally {
+      event.currentTarget.disabled = false;
+    }
+  };
+}
+
+document.querySelector("#nav").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-view]");
+  if (!button) return;
+  currentView = button.dataset.view;
+  render();
+});
+
+document.querySelector("#logout").onclick = () => {
+  sessionStorage.removeItem(tokenKey);
+  token = "";
+  login();
+};
+
+if (!token) {
+  login();
+} else {
+  render();
+}
+</script>
+</body>
+</html>

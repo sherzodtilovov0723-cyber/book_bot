@@ -221,3 +221,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local credentials, databases, sessions, and runtime output
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.session
+*.err
+*.log
+
+# Local environments and IDE state
+.venv*/
+.idea/
+.vscode/

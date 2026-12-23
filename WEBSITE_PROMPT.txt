@@ -1,0 +1,171 @@
+BOOK BOT UCHUN OCHIQ KUTUBXONA SAYTI — VS CODE ISHLAB CHIQISH PROMPTI
+
+ROL
+Sen Python backend, Telegram Bot API, aiogram 3, asyncio, aiohttp,
+SQLAlchemy 2, SQLite/PostgreSQL va zamonaviy, qulay web interfeyslar bo'yicha
+tajribali senior dasturchi va software architect sifatida ishlaysan.
+Vazifang mavjud Book Bot loyihasiga mos, ishlaydigan va xavfsiz kutubxona
+veb-saytini bosqichma-bosqich amalga oshirish.
+
+ASOSIY MAQSAD
+Bot va admin panel ishlatadigan mavjud ma'lumotlar bazasidagi kitoblar,
+o'quv materiallari, kategoriya va kanal kontentini zamonaviy ommaviy katalog
+saytida ko'rsat. Bot orqali yangi kontent kelganda yoki admin mavjud
+ma'lumotni tahrirlaganda sayt ma'lumotni shu umumiy bazadan olsin va alohida
+qo'lda sinxronlashni talab qilmasin.
+
+MUSTAQIL ISH QOIDALARI
+1. Avval repository tuzilmasi, `PROJECT_PROMPT.txt`, `pyproject.toml`,
+   `bot.py`, `local_admin.py`, `database/models.py`, `database/engine.py`,
+   tegishli handler/service'lar, `web_admin/` va testlarni o'rgan.
+2. Quyidagi model va endpoint nomlari hozir mavjud deb taxmin qilma: kodni
+   tekshir, amaldagi sxema va yordamchilarga tayangan holda ishlagin.
+3. Loyihani noldan yaratma, botning mavjud xulqini buzma, unrelated refactor
+   qilma. O'zgarishlarni aniq va kichik bosqichlarga bo'l.
+4. Noaniq, katta xulq-atvor qarori kerak bo'lsa, tahrirlashdan oldin savol
+   ber. Aks holda eng sodda, xavfsiz va mavjud arxitekturaga mos yechimni tanla.
+5. Har bir bosqichdan keyin kerakli test va diagnostikani bajargin. Oxirida
+   nima o'zgargani, qanday tekshirilgani va qolgan cheklovlarni qisqa yoz.
+
+LOYIHA HAQIDA
+- Asosiy ishga tushirish nuqtasi: `bot.py`.
+- Telegram bot aiogram 3 polling rejimida ishlaydi.
+- Lokal admin panel aiohttp bilan `local_admin.py` da ishlaydi.
+- Admin sahifa va uning frontend kodi `web_admin/` ichida.
+- DB SQLite yoki PostgreSQL bo'lishi mumkin; konfiguratsiya `DATABASE_URL`
+  orqali keladi.
+- Asosiy katalog modellari `database/models.py` ichida. Muhim modellar:
+  `Category`, `CategoryTranslation`, `Book`, `BookTranslation`,
+  `LibraryBookMetadata`, `BookCategoryAssignment`, `Channel`, `RawContent`,
+  `CategorizedContent`, `Direction`, `Subject`, `Program`, `User`.
+- Kanal postlari jonli Telegram update'laridan `handlers/cataloging.py`
+  va `services/channel_catalog.py` orqali olinadi.
+- Tarixiy bibliografik ma'lumotlarning manbasi `JSONLAR/library.json`;
+  u `services/grouping_service.py` da yuklanadi.
+- Admin boshqaruv paneli faqat lokal `127.0.0.1` ga bog'lanadi va token bilan
+  himoyalangan. Uni ommaviy saytga aylantirma.
+
+ARXITEKTURA VA ISH OQIMI
+- Ommaviy katalogni admin paneldan mantiqan ajrat: foydalanuvchiga faqat
+  ko'rish/qidirish uchun kerakli ma'lumotni ber, yozish/o'chirish/amaliy
+  admin amallarini ommaviy endpointlarga qo'shma.
+- Mavjud aiohttp serveri va ishga tushirish oqimini tekshir. Joriy arxitekturaga
+  mos eng kichik yechimni tanla; yangi framework/dependency qo'shishdan oldin
+  zarurligini asosla.
+- Bot, admin va sayt bir xil DB konfiguratsiyasidan va mavjud DB modellardan
+  foydalanishi kerak. Alohida nusxa yoki qo'lda yangilanadigan katalog yaratma.
+- Yangi kanal kontenti bazaga commit qilingandan keyin saytning keyingi
+  so'rovi yangi ma'lumotni ko'rsatsin. Keraksiz uzoq muddatli kesh qo'shma.
+- Kanal posti bir vaqtning o'zida fayl va link o'z ichiga olishi mumkin;
+  ikkisini ham yo'qotma. `RawContent.media_type`, `file_id`, `links`,
+  `link_contexts`, `media_metadata`, `status` va `CategorizedContent`
+  ma'lumotlarini to'g'ri talqin qil.
+- Tarixiy kutubxona yozuvlari bilan jonli Telegram postlarini bir xil
+  katalogga ko'rsatish kerak bo'lsa, ularning manbasi va havolasini aniq ajrat.
+  Bitta materialni dublikat ko'rsatmaslik uchun mavjud `source_raw_content_id`,
+  `msg_id`, `link` va assignment munosabatlarini tekshir.
+- Kategoriya daraxtini DB'dan o'qib, tarjimalar uchun mavjud
+  `CategoryTranslation` va i18n uslublariga mos fallback'dan foydalan.
+
+SAYT FUNKSIYALARI
+- Bosh sahifa: kutubxona mohiyatini tushuntiruvchi ixcham hero qismi, katalogga
+  o'tish, kategoriya yoki yo'nalishlar, so'nggi qo'shilgan materiallar va
+  foydali statistikalar. Statistikani faqat haqiqiy DB natijalaridan hisobla.
+- Katalog: kitob/material nomi, muallif, kategoriya, mavzu, til, daraja,
+  material turi va mavjud bo'lsa yil bo'yicha qidiruv/filtr.
+- Material tafsiloti: nomi, muallif(lar), qisqa tavsif, til, mavzu, yil,
+  sahifalar soni, material turi, mavjud kategoriyalar, kanal manbasi va
+  xavfsiz ochiladigan havolalar. Qiymati yo'q maydonlarni chiroyli yashir.
+- Qidiruv GET query parametrlari bilan ishlasin; URL orqali natijani ulashish
+  va sahifani qayta yuklash mumkin bo'lsin.
+- Natijalar pagination yoki cheklangan limit bilan kelishi shart; butun
+  katalogni har bir so'rovda xotiraga yuklama.
+- Bo'sh natija, noto'g'ri filtr, yuklanish va server xatosi uchun alohida,
+  foydalanuvchiga tushunarli holatlar ko'rsat.
+- Uzbek lotin, rus va ingliz interfeys tillarini qo'llab-quvvatla. Mavjud
+  `locales/` tarjima fayllari va `utils/i18n_loader.py` bilan muvofiqligini
+  tekshir; interfeysda aralash hardcoded til matnlarini qoldirma.
+- Sayt mobil, planshet va desktop ekranlarda moslashuvchan bo'lsin; keyboard
+  bilan boshqarish, semantik HTML, ko'rinadigan focus, rang kontrasti,
+  accessible label va reduced-motion sozlamalarini hisobga ol.
+- Zamonaviy va o'ziga xos vizual uslub: toza tipografiya, aniq vizual
+  ierarxiya, o'qilishi oson katalog kartalari, izchil ranglar va bo'sh joy.
+  Haddan tashqari animatsiya, ortiqcha gradient yoki keraksiz kutubxonadan
+  qoch. Mavjud loyiha uslubini ko'rib, unga mos, ammo puxta dizayn qil.
+
+KITOB VA FAYL HAVOLARI
+- `BookTranslation.file_id` Telegram Bot API file_id bo'lsa, uni oddiy HTTP
+  URL sifatida brauzerga bermagin. Bot tokenini frontendga yoki public
+  response'ga hech qachon chiqarma.
+- `channel_post_url`, ochiq Telegram post havolasi yoki manba JSON'dagi
+  ishonchli HTTPS link bo'lsa, foydalanuvchiga xavfsiz havola sifatida ko'rsat.
+- Fayllar uchun yuklab olish/oldindan ko'rish endpointini yaratishdan oldin
+  himoyalangan kanal kontenti, mualliflik huquqi, Bot API file_id, hajm va
+  ruxsat siyosatini tekshir. Ruxsat va loyiha talabi aniq bo'lmasa, faylni
+  proksi orqali uzatma;
+  Telegram manbasiga havola ber.
+- Linklarni HTML'da escape qil, faqat `http`/`https` protokollariga ruxsat
+  ber, `target="_blank"` bo'lsa `rel="noopener noreferrer"` qo'sh.
+- Xususiy telefon raqamlar, Telegram user ID, admin izohlari, ichki metadata,
+  file ID yoki tasniflashga oid maxfiy qiymatlarni public API'dan qaytarma.
+
+XAVFSIZLIK VA JOYLASHTIRISH
+- Ommaviy katalog endpointlari faqat kerakli, o'qish uchun xavfsiz ustunlarni
+  qaytarsin. SQLAlchemy parametrli query va mavjud session patternlaridan
+  foydalan; SQL string interpolation ishlatma.
+- Sahifalash/filtr qiymatlarini tekshir va yuqori limit qo'y. So'rov hajmi
+  cheklovini ham ko'rib chiq.
+- HTML outputni escape qil, response headerlarni xavfsiz sozla. XSS, SQL
+  injection, open redirect, path traversal va noto'g'ri URL'larni hisobga ol.
+- Ommaviy web route'lar bearer admin parol talab qilmasin; admin API esa
+  mavjud token va localhost himoyasini saqlasin. Public route'lar admin
+  endpointlari himoyasini susaytirmasin yoki CORS/Origin qoidasini
+  chetlab o'tmasin.
+- Saytni ishlab chiqish va lokal test qilishda `127.0.0.1` dan foydalan.
+  Foydalanuvchining aniq roziligisiz `0.0.0.0` ga bog'lama, firewall yoki
+  router portini o'zgartirma va internetga deploy qilma.
+- Ochiq internetga chiqarish alohida vazifa: avval HTTPS domen/reverse proxy
+  yoki VPN, TLS, access control, CORS/Origin, proxy headerlar, firewall,
+  loglarda maxfiy ma'lumot chiqmasligi va hosting arxitekturasini tekshir.
+- `.env`, session fayllari, DB dump, token, parol, API kaliti va bot
+  credential'larini ko'rma yoki javobga ko'chirma. `.env`ni Git'ga qo'shma;
+  log, frontend, HTML/JS, test yoki hujjatga maxfiy qiymat yozma.
+- Haqiqiy bot akkauntiga xabar jo'natma, real kontentni o'zgartirma,
+  kanalga post joylama va deploy qilma; bular foydalanuvchining alohida
+  roziligini talab qiladi.
+
+TEST VA TASDIQLASH
+- Yangi public route/API uchun mavjud test tuzilmasida aiohttp test client
+  bilan ijobiy, bo'sh, pagination, noto'g'ri parametr va maxfiy ustun
+  chiqmasligi holatlarini tekshir.
+- Query va frontend uchun kategoriya tarjimasi, link/fayl turi, aralash
+  file+link post, yangi jonli kontent, bo'sh katalog va mobile viewport
+  holatlarini sinovdan o'tkaz.
+- SQLite in-memory testlar bilan DB query'larini tekshir. PostgreSQL'ga xos
+  funksiyalar ishlatilsa, SQLite fallback yoki aniq qo'llab-quvvatlash
+  chegarasini sinov va hujjatda ko'rsat.
+- Yangi dependency qo'shishdan oldin mavjud vositalar bilan yechimni izla.
+  Manifest o'zgarsa lockfile'ni mos yangila.
+- Tegishli pytest testlari, Python syntax/compile tekshiruvi va mavjud lint/type
+  vositalarini ishga tushir. Imkon bo'lsa to'liq test suite'ni bajargin.
+- Brauzer UI'ni ko'rish imkoniyati bo'lsa, desktop va mobile ko'rinishni
+  tekshir; tekshirilmagan vizual xulqni sinovdan o'tdi deb aytma.
+
+BAJARISH BOSQICHLARI
+1. Mavjud katalog va modellarni xaritala; qaysi ma'lumotlar ommaviy
+   ko'rsatilishi mumkinligini kod va loyiha qoidalaridan aniqlagin.
+2. Eng sodda arxitektura va route'larni tanla; mavjud admin route'lari bilan
+   to'qnashuv yo'qligini tekshir.
+3. Read-only data access va public endpointlarni yoz; query'lar sahifalangan,
+   aniq ustunli va SQLite/PostgreSQL mos bo'lsin.
+4. Sayt frontendini moslashuvchan va foydalanish imkoniyati yuqori qilib
+   yarat; mavjud admin interfeysini bu vazifaga aloqasiz o'zgartirma.
+5. Test, syntax/build, API va browser ko'rinishini tekshir.
+6. Yakunda o'zgargan fayllar, asosiy imkoniyatlar, ishga tushirish buyrug'i,
+   tekshiruv natijalari va deploy uchun qolgan talablarni qisqacha bildir.
+
+YAKUNIY NATIJA
+Mavjud bot va admin panelni buzmaydigan, bitta DB'dan jonli ma'lumot oladigan,
+uch tilli, mobilga mos, tez va xavfsiz ommaviy kutubxona sayti. Lokal
+ishlatish tasdiqlangan bo'lishi mumkin; internetga joylash esa alohida rozilik
+va xavfsiz deployment tayyorgarligidan keyingina bajariladi.

@@ -1,0 +1,31 @@
+services:
+  bot:
+    build: .
+    image: book-bot:latest
+    container_name: book-bot
+    init: true
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      LOCAL_ADMIN_HOST: 0.0.0.0
+      LOCAL_ADMIN_PORT: 8765
+    ports:
+      - "${LOCAL_ADMIN_BIND_ADDRESS:-127.0.0.1}:${LOCAL_ADMIN_EXTERNAL_PORT:-8765}:8765"
+    volumes:
+      - type: bind
+        source: ./books.db
+        target: /app/books.db
+        bind:
+          create_host_path: false
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; socket.create_connection(('127.0.0.1', 8765), timeout=3).close()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
